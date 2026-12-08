@@ -403,13 +403,15 @@
     const ALCOHOL_LIMIT = 40; // 1日の上限（g）
 
     const drinkTypes = {
-      beer:    { label: '🍺 ビール',         gram: 14, hint: '350ml(5%) 約14g' },
-      shochu:  { label: '🧊 焼酎',           gram: 20, hint: '1杯(25%) 約20g' },
-      sour:    { label: '🍋 サワー',         gram: 14, hint: '350ml(5%) 約14g' },
-      whiskey: { label: '🥃 ウイスキー',     gram: 10, hint: 'シングル 約10g' },
-      wine:    { label: '🍷 ワイン',         gram: 12, hint: 'グラス1杯 約12g' },
-      sake:    { label: '🍶 日本酒',         gram: 22, hint: '1合(15%) 約22g' },
-      unknown: { label: '🤔 おぼえていない', gram: 20, hint: '目安 約20g' }
+      beer:     { label: '🍺 ビール',         gram: 14, hint: '350ml(5%) 約14g' },
+      sour:     { label: '🍋 サワー(5%)',     gram: 14, hint: '350ml(5%) 約14g' },
+      sour7:    { label: '🍋 サワー(7%)',     gram: 20, hint: '350ml(7%) 約20g' },
+      highball: { label: '🥃 ハイボール(7%)', gram: 20, hint: '350ml(7%) 約20g' },
+      shochu:   { label: '🧊 焼酎',           gram: 20, hint: '1杯(25%) 約20g' },
+      whiskey:  { label: '🥃 ウイスキー',     gram: 10, hint: 'シングル 約10g' },
+      wine:     { label: '🍷 ワイン',         gram: 12, hint: 'グラス1杯 約12g' },
+      sake:     { label: '🍶 日本酒',         gram: 22, hint: '1合(15%) 約22g' },
+      unknown:  { label: '🤔 おぼえていない', gram: 20, hint: '目安 約20g' }
     };
 
     let appData = {
@@ -568,7 +570,6 @@
       updateUI();
     }
 
-    // 純アルコール量メーターの共通更新処理
     function updateAlcoholMeter(prefix, grams) {
       const box = document.getElementById(`${prefix}-alcohol-box`);
       const valEl = document.getElementById(`${prefix}-alcohol-gram`);
