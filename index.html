@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>禁酒チャレンジャー！</title>
+
+  <!-- iOSアプリ化のための設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="禁酒メモ">
+
+  <style>
+    :root {
+      --bg-color: #FFFDE7;
+      --primary: #FF9F43;
+      --primary-dark: #F57C00;
+      --accent: #FF6F00;
+      --yellow-light: #FFECB3;
+      --yellow-border: #FFE082;
+      --green: #8BC34A;
+      --green-dark: #7CB342;
+      --coral: #FFAB91;
+      --coral-dark: #FF8A65;
+      --danger: #E53935;
+      --danger-bg: #FFEBEE;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+      background-color: var(--bg-color);
+      margin: 0;
+      padding: 0;
+      color: #333;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top);
+    }
+
+    .header {
+      background-color: #FFF;
+      text-align: center;
+      padding: 20px 15px;
+      border-bottom: 4px solid var(--yellow-border);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .beer-svg { width: 42px; height: 42px; flex-shrink: 0; }
+    .beer-foam { fill: #FFF; }
+    .beer-liquid { fill: #FFB300; }
+    .beer-glass { fill: rgba(255,255,255,0.5); stroke: #E0E0E0; stroke-width: 1.5; }
+    .beer-handle { fill: none; stroke: #E0E0E0; stroke-width: 2.5; stroke-linecap: round; }
+    .header h1 { color: var(--primary); margin: 0; font-size: 24px; font-weight: 900; letter-spacing: 1px; }
+
+    .content {
+      padding: 20px 15px;
+      max-width: 550px;
+      margin: 0 auto;
+      padding-bottom: calc(95px + env(safe-area-inset-bottom));
+    }
+
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 22px;
+      margin-bottom: 20px;
+      border: 3px solid #EEE;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+    }
+    .card-title { font-size: 17px; color: #666; font-weight: bold; margin-top: 0; margin-bottom: 16px; text-align: center; }
+
+    /* 目標カード */
+    .target-card { background-color: var(--yellow-light); border-color: var(--yellow-border); text-align: center; }
+    .target-title { color: var(--primary-dark); font-size: 14px; font-weight: bold; margin-bottom: 10px; }
+    .target-numbers { display: flex; justify-content: center; align-items: baseline; gap: 8px; margin-bottom: 14px; }
+    .days-count { font-size: 56px; font-weight: 900; color: var(--accent); line-height: 1; }
+    .slash { font-size: 28px; color: var(--primary-dark); font-weight: bold; }
+    .goal-days { font-size: 24px; color: var(--primary-dark); font-weight: bold; }
+    .goal-input-container { display: none; }
+    .goal-input { font-size: 24px; color: var(--primary-dark); font-weight: bold; width: 80px; text-align: center; border: none; border-bottom: 3px solid var(--accent); background: transparent; padding: 0; }
+    .edit-icon { font-size: 15px; cursor: pointer; color: var(--primary-dark); margin-left: 4px; }
+
+    .progress-bg { height: 16px; background: white; border-radius: 8px; border: 2px solid var(--yellow-border); overflow: hidden; margin-bottom: 10px; }
+    .progress-bar { height: 100%; background: var(--green); width: 0%; transition: width 0.4s ease-out; }
+    .streak-badge { display: inline-block; background: #FFF; color: var(--accent); font-size: 13px; font-weight: bold; padding: 5px 14px; border-radius: 20px; border: 2px solid var(--yellow-border); margin-bottom: 14px; }
+
+    /* 純アルコール量メーター */
+    .alcohol-meter-box {
+      background: #FAFAFA;
+      border: 2px solid #EEE;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 16px;
+      transition: all 0.25s;
+    }
+    .alcohol-meter-box.over-limit {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+    }
+    .alcohol-meter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .alcohol-meter-label { font-size: 13px; font-weight: bold; color: #666; }
+    .alcohol-meter-value { font-size: 22px; font-weight: 900; color: #333; }
+    .alcohol-meter-value.warn { color: var(--primary-dark); }
+    .alcohol-meter-value.over { color: var(--danger); }
+    .alcohol-limit-text { font-size: 13px; font-weight: bold; color: #888; }
+    .alcohol-bar-bg { height: 12px; background: #E0E0E0; border-radius: 6px; overflow: hidden; }
+    .alcohol-bar-fill { height: 100%; width: 0%; background: var(--green); transition: width 0.3s, background 0.3s; }
+    .alcohol-bar-fill.warn { background: var(--primary); }
+    .alcohol-bar-fill.over { background: var(--danger); }
+    .alcohol-alert-msg {
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: bold;
+      color: var(--danger);
+      text-align: center;
+      display: none;
+    }
+    .alcohol-meter-box.over-limit .alcohol-alert-msg { display: block; }
+
+    /* ボタン類 */
+    .btn { display: block; width: 100%; padding: 16px; border-radius: 15px; border: none; font-size: 19px; font-weight: bold; cursor: pointer; text-align: center; transition: transform 0.1s, background 0.2s; }
+    .btn:active { transform: translateY(1px); }
+    .btn-main { background-color: var(--coral); color: white; border: 3px solid var(--coral-dark); }
+    .btn-success { background-color: var(--green); color: white; border: 3px solid var(--green-dark); }
+    .btn-reset { background: white; color: #E64A19; border: 2px solid var(--coral); padding: 8px 18px; border-radius: 25px; font-size: 13px; font-weight: bold; cursor: pointer; margin: 0 auto; display: block; }
+
+    /* 飲み物リスト */
+    .drink-list-title { text-align: left; }
+    .drink-row { display: flex; justify-content: space-between; align-items: center; padding: 11px 0; border-bottom: 2px solid #F2F2F2; font-size: 16px; }
+    .drink-row:last-child { border-bottom: none; }
+    .drink-label { display: flex; flex-direction: column; gap: 2px; color: #555; }
+    .drink-name-line { display: flex; align-items: center; gap: 6px; }
+    .drink-gram-hint { font-size: 11px; color: #999; margin-left: 24px; }
+    .drink-count { font-weight: bold; color: #333; }
+    .drink-controls { display: flex; gap: 8px; }
+    .btn-add, .btn-sub { padding: 7px 16px; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px; border: 2px solid; }
+    .btn-add { background: var(--yellow-border); color: var(--primary-dark); border-color: #FFD54F; }
+    .btn-add:active { background: #FFC107; }
+    .btn-sub { background: #F5F5F5; color: #888; border-color: #DDD; }
+    .btn-sub:active { background: #E0E0E0; }
+
+    /* タブバー */
+    .tab-bar {
+      display: flex;
+      background: white;
+      border-top: 3px solid var(--yellow-border);
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      padding-bottom: env(safe-area-inset-bottom);
+      height: calc(68px + env(safe-area-inset-bottom));
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+      z-index: 100;
+    }
+    .tab-item { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; font-weight: bold; color: #BBB; cursor: pointer; font-size: 13px; }
+    .tab-item.active { color: var(--primary); }
+    .tab-icon { font-size: 22px; margin-bottom: 2px; }
+
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    /* カレンダー */
+    .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+    .btn-cal-nav { background: var(--yellow-border); border: none; font-size: 15px; padding: 8px 14px; border-radius: 10px; color: var(--primary-dark); cursor: pointer; font-weight: bold; }
+    .btn-today-jump { display: block; margin: 0 auto 12px; background: #FFF; border: 2px solid var(--yellow-border); color: var(--primary-dark); font-size: 12px; font-weight: bold; padding: 4px 14px; border-radius: 15px; cursor: pointer; }
+    .calendar-hint { font-size: 12px; color: #999; text-align: center; margin: 0 0 10px; }
+    .weekday-row { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 12px; font-weight: bold; color: #888; margin-bottom: 6px; }
+    .weekday-row span:first-child { color: #E57373; }
+    .weekday-row span:last-child { color: #64B5F6; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 2px solid #EEE; border-left: 2px solid #EEE; border-radius: 10px; overflow: hidden; }
+    .calendar-cell { height: 64px; border-right: 2px solid #EEE; border-bottom: 2px solid #EEE; position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 22px; cursor: pointer; background: #FFF; padding-top: 8px; }
+    .calendar-cell.empty { background: #FAFAFA; cursor: default; }
+    .calendar-cell.is-today { background-color: #FFF8E1; box-shadow: inset 0 0 0 2px var(--primary); }
+    .calendar-cell.over-day { background-color: var(--danger-bg); }
+    .calendar-cell:not(.empty):active { background-color: var(--bg-color); }
+    .cell-date { position: absolute; top: 3px; left: 4px; font-size: 11px; color: #AAA; font-weight: bold; }
+    .calendar-cell.is-today .cell-date { color: var(--accent); }
+    .cell-gram { font-size: 10px; font-weight: bold; color: #777; line-height: 1; margin-top: 2px; }
+    .calendar-cell.over-day .cell-gram { color: var(--danger); }
+
+    /* 分析・統計画面 */
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .stat-box { background: var(--bg-color); border: 2px solid var(--yellow-border); border-radius: 15px; padding: 14px 10px; text-align: center; }
+    .stat-label { font-size: 12px; color: #888; font-weight: bold; margin-bottom: 6px; }
+    .stat-value { font-size: 26px; font-weight: 900; color: var(--accent); }
+    .stat-unit { font-size: 13px; color: var(--primary-dark); }
+
+    .bar-row { margin-bottom: 12px; }
+    .bar-header { display: flex; justify-content: space-between; font-size: 14px; font-weight: bold; color: #555; margin-bottom: 4px; }
+    .bar-track { height: 12px; background: #F5F5F5; border-radius: 6px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--primary); border-radius: 6px; transition: width 0.4s; }
+
+    /* データ引継ぎエリア */
+    .backup-note { font-size: 12px; color: #777; line-height: 1.5; margin-bottom: 12px; }
+    .backup-textarea { width: 100%; height: 80px; border: 2px solid #DDD; border-radius: 10px; padding: 10px; font-size: 12px; font-family: monospace; margin-bottom: 10px; resize: none; }
+    .backup-btns { display: flex; gap: 10px; }
+    .btn-backup { flex: 1; padding: 12px; border-radius: 10px; font-weight: bold; font-size: 14px; cursor: pointer; border: 2px solid; }
+    .btn-export { background: var(--yellow-border); color: var(--primary-dark); border-color: #FFD54F; }
+    .btn-import { background: #E8F5E9; color: #2E7D32; border-color: #A5D6A7; }
+
+    /* モーダル */
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1000; display: none; justify-content: center; align-items: center; }
+    .modal-content { background: white; padding: 22px; border-radius: 20px; width: 92%; max-width: 400px; max-height: 85vh; overflow-y: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+    .modal-header { font-size: 19px; font-weight: bold; color: var(--primary); text-align: center; margin-top: 0; margin-bottom: 14px; }
+    .modal-actions { display: flex; justify-content: space-between; margin-top: 20px; gap: 10px; }
+    .btn-modal-save { flex: 2; background: var(--coral); color: white; padding: 14px; border-radius: 12px; border: none; font-weight: bold; font-size: 16px; cursor: pointer; }
+    .btn-modal-close { flex: 1; background: #F5F5F5; color: #555; padding: 14px; border-radius: 12px; border: none; font-weight: bold; font-size: 16px; cursor: pointer; }
+    .btn-modal-delete { width: 100%; background: transparent; color: #999; border: 1px solid #CCC; padding: 10px; border-radius: 10px; font-weight: bold; margin-top: 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <svg class="beer-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <path class="beer-handle" d="M75,35 C85,35 90,45 90,55 C90,65 85,75 75,75" />
+      <rect class="beer-liquid" x="20" y="30" width="55" height="55" rx="5" />
+      <rect class="beer-glass" x="20" y="30" width="55" height="55" rx="5" />
+      <path class="beer-foam" d="M20,30 C15,30 10,25 15,15 C20,5 30,5 35,10 C40,5 50,5 55,10 C60,5 70,5 75,15 C80,25 75,30 70,30 Z" />
+      <line class="beer-glass" x1="35" y1="40" x2="35" y2="75" stroke-opacity="0.5" />
+      <line class="beer-glass" x1="50" y1="40" x2="50" y2="75" stroke-opacity="0.5" />
+      <line class="beer-glass" x1="65" y1="40" x2="65" y2="75" stroke-opacity="0.5" />
+    </svg>
+    <h1>禁酒チャレンジャー！</h1>
+  </div>
+
+  <div class="content">
+    <!-- ▼ 記録（ホーム）画面 ▼ -->
+    <div id="home-view" class="view-section active">
+      <div class="card target-card">
+        <div class="target-title">今年の目標休肝日 / 達成</div>
+        <div class="target-numbers">
+          <span class="days-count" id="display-sober-days">0</span>
+          <span class="slash">/</span>
+          <span id="goal-days-display" onclick="showGoalInput()" style="cursor:pointer;">
+            <span class="goal-days" id="display-goal-days">150</span>
+            <span style="color:#F57C00; font-weight:bold; font-size:15px;">日</span>
+            <span class="edit-icon">✏️</span>
+          </span>
+          <span id="goal-days-input-container" class="goal-input-container">
+            <input type="number" class="goal-input" id="input-goal-days" value="150" onblur="hideGoalInput()" onchange="updateGoal()">
+            <span style="color:#F57C00; font-weight:bold;">日</span>
+          </span>
+        </div>
+        <div class="progress-bg">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <div class="streak-badge" id="streak-badge">🔥 連続休肝日：0日</div>
+        <button class="btn-reset" onclick="resetData()">🔄 達成日数をリセット</button>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">今日の記録 (<span id="today-date"></span>)</h2>
+        <button id="btn-sober-today" class="btn btn-main" onclick="recordSoberDay()">🍺 今日は禁酒する！</button>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title drink-list-title">飲んだお酒 (純アルコール量)</h2>
+
+        <!-- ▼ 今日の純アルコール量メーター ▼ -->
+        <div class="alcohol-meter-box" id="home-alcohol-box">
+          <div class="alcohol-meter-header">
+            <span class="alcohol-meter-label">今日の純アルコール量</span>
+            <div>
+              <span class="alcohol-meter-value" id="home-alcohol-gram">0</span>
+              <span class="alcohol-limit-text">g / 上限 40g</span>
+            </div>
+          </div>
+          <div class="alcohol-bar-bg">
+            <div class="alcohol-bar-fill" id="home-alcohol-bar"></div>
+          </div>
+          <div class="alcohol-alert-msg">⚠️ 40gを超えました！今日はここまでにしましょう</div>
+        </div>
+
+        <div id="home-drink-list"></div>
+      </div>
+    </div>
+
+    <!-- ▼ カレンダー画面 ▼ -->
+    <div id="calendar-view" class="view-section">
+      <div class="card">
+        <div class="calendar-header">
+          <button class="btn-cal-nav" onclick="changeMonth(-1)">◀ 前月</button>
+          <h2 class="card-title" id="calendar-month-title" style="margin: 0;"></h2>
+          <button class="btn-cal-nav" onclick="changeMonth(1)">次月 ▶</button>
+        </div>
+        <button class="btn-today-jump" onclick="jumpToToday()">今月に戻る</button>
+        <p class="calendar-hint">日付をタップして過去の記録を編集できます</p>
+
+        <div class="weekday-row">
+          <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+        </div>
+        <div class="calendar-grid" id="calendar-grid"></div>
+
+        <div style="display:flex; justify-content:space-around; margin-top:18px; font-size:13px; font-weight:bold;">
+          <span style="color:#FFB300;">🌟 休肝日</span>
+          <span style="color:#555;">🍺 40g以内</span>
+          <span style="color:#E53935;">🚨 40g超え</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ▼ 分析＆引継ぎ画面 ▼ -->
+    <div id="stats-view" class="view-section">
+      <div class="card">
+        <h2 class="card-title">📊 今月の飲酒バランス</h2>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">今月の休肝日</div>
+            <div class="stat-value"><span id="stat-month-sober">0</span><span class="stat-unit"> 日</span></div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">今月の休肝日率</div>
+            <div class="stat-value"><span id="stat-month-rate">0</span><span class="stat-unit"> %</span></div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">飲酒日の平均</div>
+            <div class="stat-value"><span id="stat-avg-grams">0</span><span class="stat-unit"> g</span></div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">今月の40g超え</div>
+            <div class="stat-value"><span id="stat-over-days">0</span><span class="stat-unit"> 日</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">🍻 累計でよく飲んだお酒</h2>
+        <div id="stats-drink-bars"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">💾 データ引継ぎ・バックアップ</h2>
+        <p class="backup-note">
+          GitHub Pagesへの引越しや機種変更のときに使います。<br>
+          ① 旧アプリで「コピー」→ ② 新アプリで貼り付けて「復元」を押すと全データが引き継がれます。
+        </p>
+        <textarea id="backup-code" class="backup-textarea" placeholder="ここに引継ぎコードが表示されます（復元時はここに貼り付け）"></textarea>
+        <div class="backup-btns">
+          <button class="btn-backup btn-export" onclick="exportData()">📋 引継ぎコードをコピー</button>
+          <button class="btn-backup btn-import" onclick="importData()">📥 コードから復元</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ▼ 編集用モーダル ▼ -->
+  <div id="edit-modal" class="modal-overlay">
+    <div class="modal-content">
+      <h3 class="modal-header" id="modal-date-title"></h3>
+
+      <div class="alcohol-meter-box" id="modal-alcohol-box" style="margin-bottom: 14px;">
+        <div class="alcohol-meter-header">
+          <span class="alcohol-meter-label">この日の純アルコール量</span>
+          <div>
+            <span class="alcohol-meter-value" id="modal-alcohol-gram">0</span>
+            <span class="alcohol-limit-text">g / 40g</span>
+          </div>
+        </div>
+        <div class="alcohol-bar-bg">
+          <div class="alcohol-bar-fill" id="modal-alcohol-bar"></div>
+        </div>
+        <div class="alcohol-alert-msg">⚠️ 40gを超えています</div>
+      </div>
+
+      <button id="modal-btn-sober" class="btn btn-main" style="margin-bottom: 16px;" onclick="setModalSober()">🌟 休肝日にする</button>
+      <div id="modal-drink-list"></div>
+      <div class="modal-actions">
+        <button class="btn-modal-close" onclick="closeModal()">キャンセル</button>
+        <button class="btn-modal-save" onclick="saveModal()">この内容で保存</button>
+      </div>
+      <button class="btn-modal-delete" onclick="deleteModalRecord()">🗑️ この日の記録をすべて削除</button>
+    </div>
+  </div>
+
+  <!-- ▼ タブバー ▼ -->
+  <div class="tab-bar">
+    <div class="tab-item active" id="tab-home" onclick="switchTab('home')">
+      <span class="tab-icon">🏠</span><span>記録</span>
+    </div>
+    <div class="tab-item" id="tab-calendar" onclick="switchTab('calendar')">
+      <span class="tab-icon">📅</span><span>カレンダー</span>
+    </div>
+    <div class="tab-item" id="tab-stats" onclick="switchTab('stats')">
+      <span class="tab-icon">📊</span><span>分析・引継ぎ</span>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'soberAppSaveData_v3';
+    const LEGACY_KEYS = ['soberAppSaveData_v2', 'soberAppSaveData'];
+    const ALCOHOL_LIMIT = 40; // 1日の上限（g）
+
+    const drinkTypes = {
+      beer:    { label: '🍺 ビール',         gram: 14, hint: '350ml(5%) 約14g' },
+      shochu:  { label: '🧊 焼酎',           gram: 20, hint: '1杯(25%) 約20g' },
+      sour:    { label: '🍋 サワー',         gram: 14, hint: '350ml(5%) 約14g' },
+      whiskey: { label: '🥃 ウイスキー',     gram: 10, hint: 'シングル 約10g' },
+      wine:    { label: '🍷 ワイン',         gram: 12, hint: 'グラス1杯 約12g' },
+      sake:    { label: '🍶 日本酒',         gram: 22, hint: '1合(15%) 約22g' },
+      unknown: { label: '🤔 おぼえていない', gram: 20, hint: '目安 約20g' }
+    };
+
+    let appData = {
+      goalDays: 150,
+      soberDays: 0,
+      isSoberToday: false,
+      lastDate: '',
+      drinks: {},
+      history: {},
+      resetDate: ''
+    };
+
+    let currentCalYear = new Date().getFullYear();
+    let currentCalMonth = new Date().getMonth();
+    let editDateStr = '';
+    let editState = { sober: false, drinks: {} };
+
+    function initDrinksCount() {
+      const drinks = {};
+      Object.keys(drinkTypes).forEach(key => drinks[key] = 0);
+      return drinks;
+    }
+
+    function getTotalDrinks(drinksObj) {
+      if (!drinksObj) return 0;
+      return Object.values(drinksObj).reduce((sum, val) => sum + (Number(val) || 0), 0);
+    }
+
+    function getPureAlcoholGrams(drinksObj) {
+      if (!drinksObj) return 0;
+      return Object.keys(drinkTypes).reduce((sum, key) => {
+        const cups = Number(drinksObj[key]) || 0;
+        return sum + cups * drinkTypes[key].gram;
+      }, 0);
+    }
+
+    function getLocalTodayString() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    const todayStr = getLocalTodayString();
+    document.getElementById('today-date').innerText = todayStr;
+
+    function loadSavedData() {
+      let raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        for (const key of LEGACY_KEYS) {
+          const legacyRaw = localStorage.getItem(key);
+          if (legacyRaw) { raw = legacyRaw; break; }
+        }
+      }
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          appData = {
+            goalDays: parsed.goalDays || 150,
+            soberDays: parsed.soberDays || 0,
+            isSoberToday: !!parsed.isSoberToday,
+            lastDate: parsed.lastDate || '',
+            drinks: { ...initDrinksCount(), ...(parsed.drinks || {}) },
+            history: parsed.history || {},
+            resetDate: parsed.resetDate || ''
+          };
+        } catch (e) {
+          appData.drinks = initDrinksCount();
+        }
+      } else {
+        appData.drinks = initDrinksCount();
+      }
+    }
+
+    function initApp() {
+      loadSavedData();
+
+      if (appData.lastDate !== todayStr) {
+        if (appData.isSoberToday && appData.lastDate) {
+          appData.history[appData.lastDate] = { sober: true };
+        }
+        appData.isSoberToday = false;
+        appData.drinks = initDrinksCount();
+        appData.lastDate = todayStr;
+        saveData();
+      }
+
+      renderHomeDrinks();
+      recalcSoberDays();
+      renderCalendar();
+      renderStats();
+      generateAppleTouchIcon();
+    }
+
+    function generateAppleTouchIcon() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 180;
+      canvas.height = 180;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFDE7';
+      ctx.fillRect(0, 0, 180, 180);
+
+      const svgString = `
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <path fill="none" stroke="#E0E0E0" stroke-width="2.5" stroke-linecap="round" d="M75,35 C85,35 90,45 90,55 C90,65 85,75 75,75" />
+          <rect fill="#FFB300" x="20" y="30" width="55" height="55" rx="5" />
+          <rect fill="rgba(255,255,255,0.5)" stroke="#E0E0E0" stroke-width="1.5" x="20" y="30" width="55" height="55" rx="5" />
+          <path fill="#FFF" d="M20,30 C15,30 10,25 15,15 C20,5 30,5 35,10 C40,5 50,5 55,10 C60,5 70,5 75,15 C80,25 75,30 70,30 Z" />
+          <g stroke="#E0E0E0" stroke-width="1.5" stroke-opacity="0.5">
+            <line x1="35" y1="40" x2="35" y2="75" />
+            <line x1="50" y1="40" x2="50" y2="75" />
+            <line x1="65" y1="40" x2="65" y2="75" />
+          </g>
+        </svg>`;
+      const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 18, 18, 144, 144);
+        const link = document.createElement('link');
+        link.rel = 'apple-touch-icon';
+        link.href = canvas.toDataURL('image/png');
+        document.head.appendChild(link);
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    }
+
+    function calcCurrentStreak() {
+      let streak = 0;
+      const d = new Date();
+      if (!appData.history[todayStr]?.sober) {
+        d.setDate(d.getDate() - 1);
+      }
+      while (true) {
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (appData.history[key]?.sober) {
+          streak++;
+          d.setDate(d.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    function recalcSoberDays() {
+      let count = 0;
+      for (const date in appData.history) {
+        if (appData.resetDate && date < appData.resetDate) continue;
+        if (appData.history[date]?.sober) count++;
+      }
+      appData.soberDays = count;
+      updateUI();
+    }
+
+    // 純アルコール量メーターの共通更新処理
+    function updateAlcoholMeter(prefix, grams) {
+      const box = document.getElementById(`${prefix}-alcohol-box`);
+      const valEl = document.getElementById(`${prefix}-alcohol-gram`);
+      const barEl = document.getElementById(`${prefix}-alcohol-bar`);
+
+      valEl.innerText = grams;
+      const pct = Math.min((grams / ALCOHOL_LIMIT) * 100, 100);
+      barEl.style.width = pct + '%';
+
+      box.classList.remove('over-limit');
+      valEl.classList.remove('warn', 'over');
+      barEl.classList.remove('warn', 'over');
+
+      if (grams > ALCOHOL_LIMIT) {
+        box.classList.add('over-limit');
+        valEl.classList.add('over');
+        barEl.classList.add('over');
+      } else if (grams > 20) {
+        valEl.classList.add('warn');
+        barEl.classList.add('warn');
+      }
+    }
+
+    function renderHomeDrinks() {
+      const list = document.getElementById('home-drink-list');
+      list.innerHTML = '';
+      Object.keys(drinkTypes).forEach(key => {
+        const d = drinkTypes[key];
+        list.innerHTML += `
+          <div class="drink-row">
+            <div class="drink-label">
+              <div class="drink-name-line">${d.label} (<span class="drink-count" id="count-${key}">0</span>)</div>
+              <span class="drink-gram-hint">${d.hint}</span>
+            </div>
+            <div class="drink-controls">
+              <button class="btn-sub" onclick="subDrink('${key}')">－</button>
+              <button class="btn-add" onclick="addDrink('${key}')">＋</button>
+            </div>
+          </div>`;
+      });
+    }
+
+    function updateUI() {
+      document.getElementById('display-goal-days').innerText = appData.goalDays;
+      document.getElementById('input-goal-days').value = appData.goalDays;
+      document.getElementById('display-sober-days').innerText = appData.soberDays;
+
+      const percent = Math.min((appData.soberDays / Math.max(appData.goalDays, 1)) * 100, 100);
+      document.getElementById('progress-bar').style.width = percent + '%';
+      document.getElementById('streak-badge').innerText = `🔥 連続休肝日：${calcCurrentStreak()}日`;
+
+      const btnSober = document.getElementById('btn-sober-today');
+      if (appData.isSoberToday) {
+        btnSober.className = 'btn btn-success';
+        btnSober.innerText = '🎉 今日は禁酒達成！';
+      } else {
+        btnSober.className = 'btn btn-main';
+        btnSober.innerText = '🍺 今日は禁酒する！';
+      }
+
+      Object.keys(drinkTypes).forEach(key => {
+        const countEl = document.getElementById(`count-${key}`);
+        if (countEl) countEl.innerText = appData.drinks[key] || 0;
+      });
+
+      const todayGrams = getPureAlcoholGrams(appData.drinks);
+      updateAlcoholMeter('home', todayGrams);
+    }
+
+    function showGoalInput() {
+      document.getElementById('goal-days-display').style.display = 'none';
+      document.getElementById('goal-days-input-container').style.display = 'inline';
+      document.getElementById('input-goal-days').focus();
+    }
+    function hideGoalInput() {
+      document.getElementById('goal-days-display').style.display = 'inline';
+      document.getElementById('goal-days-input-container').style.display = 'none';
+    }
+    function updateGoal() {
+      let val = parseInt(document.getElementById('input-goal-days').value, 10);
+      if (isNaN(val) || val < 1) val = 1;
+      appData.goalDays = val;
+      saveData();
+      updateUI();
+    }
+
+    function recordSoberDay() {
+      if (!appData.isSoberToday) {
+        appData.isSoberToday = true;
+        appData.drinks = initDrinksCount();
+        appData.history[todayStr] = { sober: true };
+      } else {
+        appData.isSoberToday = false;
+        delete appData.history[todayStr];
+      }
+      saveData();
+      recalcSoberDays();
+      renderCalendar();
+    }
+
+    function addDrink(type) {
+      appData.drinks[type] = (appData.drinks[type] || 0) + 1;
+      appData.isSoberToday = false;
+      appData.history[todayStr] = { sober: false, drinks: { ...appData.drinks } };
+      saveData();
+      recalcSoberDays();
+      renderCalendar();
+    }
+
+    function subDrink(type) {
+      if ((appData.drinks[type] || 0) > 0) {
+        appData.drinks[type] -= 1;
+        if (getTotalDrinks(appData.drinks) === 0 && !appData.isSoberToday) {
+          delete appData.history[todayStr];
+        } else {
+          appData.history[todayStr] = { sober: false, drinks: { ...appData.drinks } };
+        }
+        saveData();
+        recalcSoberDays();
+        renderCalendar();
+      }
+    }
+
+    function resetData() {
+      if (confirm('休肝日の達成日数を「0」に戻しますか？\n※この操作は取り消せません（カレンダー履歴は残ります）。')) {
+        appData.resetDate = todayStr;
+        appData.isSoberToday = false;
+        appData.drinks = initDrinksCount();
+        delete appData.history[todayStr];
+        saveData();
+        recalcSoberDays();
+        renderCalendar();
+      }
+    }
+
+    function switchTab(tabName) {
+      ['home', 'calendar', 'stats'].forEach(name => {
+        document.getElementById(`${name}-view`).classList.toggle('active', name === tabName);
+        document.getElementById(`tab-${name}`).classList.toggle('active', name === tabName);
+      });
+      if (tabName === 'calendar') renderCalendar();
+      if (tabName === 'stats') renderStats();
+    }
+
+    function changeMonth(diff) {
+      currentCalMonth += diff;
+      if (currentCalMonth < 0) { currentCalMonth = 11; currentCalYear--; }
+      else if (currentCalMonth > 11) { currentCalMonth = 0; currentCalYear++; }
+      renderCalendar();
+    }
+
+    function jumpToToday() {
+      const now = new Date();
+      currentCalYear = now.getFullYear();
+      currentCalMonth = now.getMonth();
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+      document.getElementById('calendar-month-title').innerText = `${currentCalYear}年 ${currentCalMonth + 1}月`;
+
+      const yearMonthStr = `${currentCalYear}-${String(currentCalMonth + 1).padStart(2, '0')}-`;
+      const firstDayOfMon = new Date(currentCalYear, currentCalMonth, 1).getDay();
+      const daysInMon = new Date(currentCalYear, currentCalMonth + 1, 0).getDate();
+
+      for (let i = 0; i < firstDayOfMon; i++) {
+        const emptyCell = document.createElement('div');
+        emptyCell.className = 'calendar-cell empty';
+        grid.appendChild(emptyCell);
+      }
+
+      for (let i = 1; i <= daysInMon; i++) {
+        const targetDate = yearMonthStr + String(i).padStart(2, '0');
+        const cell = document.createElement('div');
+        cell.className = 'calendar-cell' + (targetDate === todayStr ? ' is-today' : '');
+        cell.innerHTML = `<span class="cell-date">${i}</span>`;
+
+        const record = appData.history[targetDate];
+        if (record) {
+          if (record.sober) {
+            cell.innerHTML += '<span>🌟</span>';
+          } else if (getTotalDrinks(record.drinks) > 0) {
+            const grams = getPureAlcoholGrams(record.drinks);
+            if (grams > ALCOHOL_LIMIT) {
+              cell.classList.add('over-day');
+              cell.innerHTML += `<span>🚨</span><span class="cell-gram">${grams}g</span>`;
+            } else {
+              cell.innerHTML += `<span>🍺</span><span class="cell-gram">${grams}g</span>`;
+            }
+          }
+        }
+        cell.onclick = () => openModal(targetDate);
+        grid.appendChild(cell);
+      }
+    }
+
+    function openModal(dateStr) {
+      editDateStr = dateStr;
+      document.getElementById('modal-date-title').innerText = `${dateStr} の記録`;
+      const existing = appData.history[dateStr];
+      if (existing) {
+        editState = {
+          sober: !!existing.sober,
+          drinks: { ...initDrinksCount(), ...(existing.drinks || {}) }
+        };
+      } else {
+        editState = { sober: false, drinks: initDrinksCount() };
+      }
+      renderModalUI();
+      document.getElementById('edit-modal').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('edit-modal').style.display = 'none';
+    }
+
+    function renderModalUI() {
+      const btnSober = document.getElementById('modal-btn-sober');
+      if (editState.sober) {
+        btnSober.className = 'btn btn-success';
+        btnSober.innerText = '🌟 休肝日として記録中';
+      } else {
+        btnSober.className = 'btn btn-main';
+        btnSober.innerText = '🌟 休肝日にする';
+      }
+
+      updateAlcoholMeter('modal', getPureAlcoholGrams(editState.drinks));
+
+      const list = document.getElementById('modal-drink-list');
+      list.innerHTML = '';
+      Object.keys(drinkTypes).forEach(key => {
+        const d = drinkTypes[key];
+        const count = editState.drinks[key] || 0;
+        list.innerHTML += `
+          <div class="drink-row">
+            <div class="drink-label">
+              <div class="drink-name-line">${d.label} (<span class="drink-count">${count}</span>)</div>
+              <span class="drink-gram-hint">${d.hint}</span>
+            </div>
+            <div class="drink-controls">
+              <button class="btn-sub" onclick="subModalDrink('${key}')">－</button>
+              <button class="btn-add" onclick="addModalDrink('${key}')">＋</button>
+            </div>
+          </div>`;
+      });
+    }
+
+    function setModalSober() {
+      editState.sober = !editState.sober;
+      if (editState.sober) editState.drinks = initDrinksCount();
+      renderModalUI();
+    }
+
+    function addModalDrink(type) {
+      editState.sober = false;
+      editState.drinks[type] = (editState.drinks[type] || 0) + 1;
+      renderModalUI();
+    }
+
+    function subModalDrink(type) {
+      if ((editState.drinks[type] || 0) > 0) {
+        editState.drinks[type] -= 1;
+        renderModalUI();
+      }
+    }
+
+    function saveModal() {
+      if (!editState.sober && getTotalDrinks(editState.drinks) === 0) {
+        delete appData.history[editDateStr];
+      } else {
+        appData.history[editDateStr] = JSON.parse(JSON.stringify(editState));
+      }
+
+      if (editDateStr === todayStr) {
+        appData.isSoberToday = editState.sober;
+        appData.drinks = { ...editState.drinks };
+      }
+
+      saveData();
+      recalcSoberDays();
+      closeModal();
+      renderCalendar();
+    }
+
+    function deleteModalRecord() {
+      if (confirm(`${editDateStr} の記録を完全に削除しますか？`)) {
+        delete appData.history[editDateStr];
+        if (editDateStr === todayStr) {
+          appData.isSoberToday = false;
+          appData.drinks = initDrinksCount();
+        }
+        saveData();
+        recalcSoberDays();
+        closeModal();
+        renderCalendar();
+      }
+    }
+
+    function renderStats() {
+      const now = new Date();
+      const thisMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-`;
+      let monthSober = 0;
+      let monthDrinkDays = 0;
+      let monthTotalGrams = 0;
+      let monthOverDays = 0;
+      const totalByType = initDrinksCount();
+
+      for (const date in appData.history) {
+        const rec = appData.history[date];
+        if (!rec) continue;
+        const cups = getTotalDrinks(rec.drinks);
+        const grams = getPureAlcoholGrams(rec.drinks);
+
+        if (date.startsWith(thisMonthPrefix)) {
+          if (rec.sober) {
+            monthSober++;
+          } else if (cups > 0) {
+            monthDrinkDays++;
+            monthTotalGrams += grams;
+            if (grams > ALCOHOL_LIMIT) monthOverDays++;
+          }
+        }
+        if (!rec.sober && rec.drinks) {
+          Object.keys(drinkTypes).forEach(k => {
+            totalByType[k] += Number(rec.drinks[k]) || 0;
+          });
+        }
+      }
+
+      const recordedDays = monthSober + monthDrinkDays;
+      const rate = recordedDays > 0 ? Math.round((monthSober / recordedDays) * 100) : 0;
+      const avgGrams = monthDrinkDays > 0 ? Math.round(monthTotalGrams / monthDrinkDays) : 0;
+
+      document.getElementById('stat-month-sober').innerText = monthSober;
+      document.getElementById('stat-month-rate').innerText = rate;
+      document.getElementById('stat-avg-grams').innerText = avgGrams;
+      document.getElementById('stat-over-days').innerText = monthOverDays;
+
+      const maxCups = Math.max(...Object.values(totalByType), 1);
+      const barsEl = document.getElementById('stats-drink-bars');
+      barsEl.innerHTML = '';
+      Object.keys(drinkTypes).forEach(key => {
+        const count = totalByType[key];
+        const widthPct = Math.round((count / maxCups) * 100);
+        barsEl.innerHTML += `
+          <div class="bar-row">
+            <div class="bar-header">
+              <span>${drinkTypes[key].label}</span>
+              <span>${count} 杯 (${count * drinkTypes[key].gram}g)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: ${widthPct}%"></div>
+            </div>
+          </div>`;
+      });
+    }
+
+    function exportData() {
+      const code = JSON.stringify(appData);
+      const textarea = document.getElementById('backup-code');
+      textarea.value = code;
+      textarea.select();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code)
+          .then(() => alert('引継ぎコードをコピーしました！\n新しいURL（GitHub Pagesなど）で貼り付けて復元してください。'))
+          .catch(() => alert('テキスト欄のコードをすべて選択してコピーしてください。'));
+      } else {
+        alert('テキスト欄のコードをすべて選択してコピーしてください。');
+      }
+    }
+
+    function importData() {
+      const raw = document.getElementById('backup-code').value.trim();
+      if (!raw) {
+        alert('引継ぎコードを貼り付けてから押してください。');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed !== 'object' || !parsed.history) throw new Error('invalid');
+        if (confirm('現在のデータを上書きして、引継ぎコードのデータを復元しますか？')) {
+          appData = {
+            goalDays: parsed.goalDays || 150,
+            soberDays: parsed.soberDays || 0,
+            isSoberToday: !!parsed.isSoberToday,
+            lastDate: parsed.lastDate || todayStr,
+            drinks: { ...initDrinksCount(), ...(parsed.drinks || {}) },
+            history: parsed.history || {},
+            resetDate: parsed.resetDate || ''
+          };
+          saveData();
+          recalcSoberDays();
+          renderCalendar();
+          renderStats();
+          alert('データの復元が完了しました！');
+        }
+      } catch (e) {
+        alert('引継ぎコードの形式が正しくありません。最初から最後まで正しくコピーされているか確認してください。');
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
